@@ -35,11 +35,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.Map;
-import jakarta.annotation.PostConstruct;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.star.task.ErrorCodeIOException;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -48,14 +46,12 @@ import org.artofsolving.jodconverter.office.OfficeException;
 import org.artofsolving.jodconverter.office.OfficeManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import org.alfresco.transform.base.TransformManager;
 import org.alfresco.transform.base.executors.JavaExecutor;
 import org.alfresco.transform.base.util.CustomTransformerFileAdaptor;
 import org.alfresco.transform.exceptions.TransformException;
-import org.alfresco.transform.libreoffice.patch.LibreOfficeProfileManager;
 
 /**
  * JavaExecutor implementation for running LibreOffice transformations. It loads the transformation logic in the same JVM (check the {@link JodConverter} implementation).
@@ -67,66 +63,13 @@ public class LibreOfficeTransformer implements JavaExecutor, CustomTransformerFi
 
     private static final int JODCONVERTER_TRANSFORMATION_ERROR_CODE = 3088;
 
-    @Value("${transform.core.libreoffice.path}")
-    private String path;
-    @Value("${transform.core.libreoffice.maxTasksPerProcess}")
-    private String maxTasksPerProcess;
-    @Value("${transform.core.libreoffice.timeout}")
-    private String timeout;
-    @Value("${transform.core.libreoffice.portNumbers}")
-    private String portNumbers;
-    @Value("${transform.core.libreoffice.templateProfileDir}")
-    private String templateProfileDir;
-    @Value("${transform.core.libreoffice.isEnabled}")
-    private String isEnabled;
-
-    private JodConverter jodconverter;
+    private final JodConverter jodconverter;
 
     private final ObjectMapper jsonObjectMapper = new ObjectMapper();
 
-    @PostConstruct
-    private void createJodConverter()
+    public LibreOfficeTransformer(JodConverter jodconverter)
     {
-        if (path == null || path.isEmpty())
-        {
-            throw new IllegalArgumentException("LibreOfficeTransformer LIBREOFFICE_HOME cannot be null or empty");
-        }
-        if (maxTasksPerProcess == null || maxTasksPerProcess.isEmpty() || !StringUtils.isNumeric(maxTasksPerProcess))
-        {
-            throw new IllegalArgumentException("LibreOfficeTransformer LIBREOFFICE_MAX_TASKS_PER_PROCESS must have a numeric value");
-        }
-        if (timeout == null || timeout.isEmpty() || !StringUtils.isNumeric(timeout))
-        {
-            throw new IllegalArgumentException("LibreOfficeTransformer LIBREOFFICE_TIMEOUT must have a numeric value");
-        }
-        // value parsed and validated in JodConverterSharedInstance#parsePortNumbers(String s, String sys)
-        if (portNumbers == null || portNumbers.isEmpty())
-        {
-            throw new IllegalArgumentException("LibreOfficeTransformer LIBREOFFICE_PORT_NUMBERS variable cannot be null or empty");
-        }
-        if (templateProfileDir == null)
-        {
-            throw new IllegalArgumentException("LibreOfficeTransformer LIBREOFFICE_TEMPLATE_PROFILE_DIR variable cannot be null");
-        }
-        if (isEnabled == null || isEnabled.isEmpty() || !(isEnabled.equalsIgnoreCase("true") || isEnabled.equalsIgnoreCase("false")))
-        {
-            throw new IllegalArgumentException("LibreOfficeTransformer LIBREOFFICE_IS_ENABLED variable must be set to true/false");
-        }
-
-        LibreOfficeProfileManager profileManager = new LibreOfficeProfileManager(templateProfileDir);
-        String effectiveTemplateProfileDir = profileManager.getEffectiveTemplateProfileDir();
-
-        JodConverterSharedInstance sharedInstance = new JodConverterSharedInstance();
-        jodconverter = sharedInstance;
-        sharedInstance.setOfficeHome(path);
-        sharedInstance.setMaxTasksPerProcess(maxTasksPerProcess);
-        sharedInstance.setTaskExecutionTimeout(timeout);
-        sharedInstance.setTaskQueueTimeout(timeout);
-        sharedInstance.setConnectTimeout(timeout);
-        sharedInstance.setPortNumbers(portNumbers);
-        sharedInstance.setEnabled(isEnabled);
-        sharedInstance.setTemplateProfileDir(effectiveTemplateProfileDir);
-        sharedInstance.afterPropertiesSet();
+        this.jodconverter = jodconverter;
     }
 
     @Override

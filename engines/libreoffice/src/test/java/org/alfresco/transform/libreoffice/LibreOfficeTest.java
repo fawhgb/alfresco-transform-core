@@ -29,6 +29,7 @@ package org.alfresco.transform.libreoffice;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
@@ -80,6 +81,7 @@ import org.alfresco.transform.base.model.FileRefResponse;
 import org.alfresco.transform.base.registry.CustomTransformers;
 import org.alfresco.transform.client.model.TransformReply;
 import org.alfresco.transform.client.model.TransformRequest;
+import org.alfresco.transform.libreoffice.transformers.LibreOfficeConfiguration;
 import org.alfresco.transform.libreoffice.transformers.LibreOfficeTransformer;
 
 /**
@@ -285,6 +287,13 @@ public class LibreOfficeTest extends AbstractBaseTest
     }
 
     @Test
+    public void testInvalidExecutorPath()
+    {
+        testInvalidValue("path", "",
+                "LibreOfficeTransformer LIBREOFFICE_HOME cannot be null or empty");
+    }
+
+    @Test
     public void testInvalidExecutorMaxTasksPerProcess()
     {
         testInvalidValue("maxTasksPerProcess", "INVALID",
@@ -306,6 +315,13 @@ public class LibreOfficeTest extends AbstractBaseTest
     }
 
     @Test
+    public void testInvalidExecutorTemplateProfileDir()
+    {
+        testInvalidValue("templateProfileDir", null,
+                "LibreOfficeTransformer LIBREOFFICE_TEMPLATE_PROFILE_DIR variable cannot be null");
+    }
+
+    @Test
     public void testInvalidExecutorIsEnabled()
     {
         testInvalidValue("isEnabled", "INVALID",
@@ -314,22 +330,17 @@ public class LibreOfficeTest extends AbstractBaseTest
 
     private void testInvalidValue(String fieldName, String invalidValue, String expectedErrorMessage)
     {
-        String validValue = (String) ReflectionTestUtils.getField(libreOfficeTransformer, fieldName);
-        String errorMessage = "";
-        try
-        {
-            ReflectionTestUtils.setField(libreOfficeTransformer, fieldName, invalidValue);
-            ReflectionTestUtils.invokeMethod(libreOfficeTransformer, "createJodConverter");
-        }
-        catch (IllegalArgumentException e)
-        {
-            errorMessage = e.getMessage();
-        }
-        finally
-        {
-            ReflectionTestUtils.setField(libreOfficeTransformer, fieldName, validValue);
-        }
+        LibreOfficeConfiguration configuration = new LibreOfficeConfiguration();
+        ReflectionTestUtils.setField(configuration, "path", "/libreoffice");
+        ReflectionTestUtils.setField(configuration, "maxTasksPerProcess", "10");
+        ReflectionTestUtils.setField(configuration, "timeout", "5000");
+        ReflectionTestUtils.setField(configuration, "portNumbers", "2002");
+        ReflectionTestUtils.setField(configuration, "templateProfileDir", "");
+        ReflectionTestUtils.setField(configuration, "isEnabled", "true");
+        ReflectionTestUtils.setField(configuration, fieldName, invalidValue);
 
-        assertEquals(expectedErrorMessage, errorMessage);
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class, configuration::jodConverter);
+        assertEquals(expectedErrorMessage, exception.getMessage());
     }
 }
